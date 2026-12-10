@@ -1,0 +1,10 @@
+{
+  "name": "sumberin-app",
+  "version": "1.0.0",
+  "description": "Pelacak sumber berita dan konteks media sosial berbasis Gemini AI",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@google/genai": "^0.1.1"
+  }
+}

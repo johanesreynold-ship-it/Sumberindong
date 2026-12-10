@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sumberin — Pelacak Sumber Berita &amp; Konteks Media Sosial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-editorial {
+      font-family: 'Newsreader', Georgia, serif;
+    }
+    .dropzone-active {
+      border-color: #1e3a8a !important;
+      background-color: #eff6ff !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Editorial Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-[#0f294a] text-white flex items-center justify-center font-editorial font-bold text-xl shadow-xs">
+          S
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-editorial font-bold text-xl tracking-tight text-[#0f294a]">Sumberin</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+              OSINT &amp; Verifikasi
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Lacak sumber berita asli &amp; konteks dari tangkapan layar atau tautan media sosial</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button id="btnOpenApiModal" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-1.5">
+          <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="apiStatusText">Mode Simulasi / API Key</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+    <!-- Hero Intro -->
+    <section class="mb-8">
+      <div class="max-w-3xl">
+        <h1 class="font-editorial text-3xl sm:text-4xl font-semibold text-[#0f294a] leading-tight mb-2">
+          Temukan sumber asli di balik potongan informasi media sosial.
+        </h1>
+        <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+          Cukup tempel tautan atau unggah tangkapan layar unggahan yang beredar. Sumberin mengekstrak klaim utama, menelusuri rujukan berita kredibel, dan membantu menilai konteksnya.
+        </p>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+      <!-- Left Column: Input & Quick Presets (5 cols) -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+        <!-- Mode Switcher -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-5">
+          <button id="tabUrl" type="button" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#0f294a] shadow-2xs transition">
+            Tempel Tautan / Teks
+          </button>
+          <button id="tabImage" type="button" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition">
+            Unggah Screenshot
+          </button>
+        </div>
+
+        <form id="verifyForm" class="space-y-4">
+          <!-- Panel 1: URL / Text -->
+          <div id="panelUrl" class="space-y-3.5">
+            <div>
+              <label for="sourceUrl" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Tautan Postingan / Artikel (URL)
+              </label>
+              <input
+                id="sourceUrl"
+                type="url"
+                placeholder="https://www.instagram.com/p/... atau link berita"
+                class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f294a]/20 focus:border-[#0f294a] transition"
+              />
+            </div>
+
+            <!-- Smart Link Detector Banner (Informational, non-blocking) -->
+            <div id="smartLinkBanner" class="hidden rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-950 space-y-2">
+              <div class="flex items-start gap-2">
+                <span class="font-bold text-amber-700 mt-0.5">!</span>
+                <div>
+                  <p id="smartLinkTitle" class="font-semibold text-amber-900">Tautan media sosial terdeteksi</p>
+                  <p id="smartLinkDesc" class="text-amber-800 mt-0.5 leading-relaxed">
+                    Sumberin akan mencoba melacak secara otomatis. Jika isi unggahan terkunci login, kamu bisa menambahkan ringkasan teks atau tangkapan layar secara opsional.
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2 pt-0.5">
+                <button id="btnToggleOptionalText" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-medium hover:bg-amber-100/60 transition">
+                  + Tambah Catatan / Caption (Opsional)
+                </button>
+                <button id="btnSwitchToScreenshot" type="button" class="px-2.5 py-1 rounded-lg bg-amber-900 text-white font-medium hover:bg-amber-800 transition">
+                  Buka Tab Screenshot
+                </button>
+              </div>
+            </div>
+
+            <div id="optionalTextWrapper">
+              <label for="claimText" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Narasi / Kutipan Teks (Opsional jika pakai URL)
+              </label>
+              <textarea
+                id="claimText"
+                rows="3"
+                placeholder="Boleh dikosongkan jika langsung melacak tautan, atau tempel kutipan klaim yang ingin dicek..."
+                class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f294a]/20 focus:border-[#0f294a] transition resize-none"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Panel 2: Screenshot Upload -->
+          <div id="panelImage" class="hidden space-y-3.5">
+            <div id="dropzone" class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-[#0f294a] hover:bg-slate-50/70 transition">
+              <input id="imageInput" type="file" accept="image/*" class="hidden" />
+              <div id="dropzonePlaceholder" class="space-y-1.5">
+                <div class="w-10 h-10 rounded-full bg-slate-100 text-[#0f294a] flex items-center justify-center mx-auto font-bold text-base">
+                  +
+                </div>
+                <p class="text-sm font-semibold text-slate-800">Klik pilih gambar atau seret tangkapan layar ke sini</p>
+                <p class="text-xs text-slate-500">Mendukung PNG, JPG, WEBP (maks. 5 MB)</p>
+              </div>
+              <div id="imagePreviewBox" class="hidden space-y-2.5">
+                <img id="imagePreview" src="" alt="Pratinjau tangkapan layar" class="max-h-52 mx-auto rounded-lg border border-slate-200 object-contain" />
+                <div class="flex items-center justify-center gap-3 text-xs">
+                  <span id="imageFileName" class="text-slate-600 font-medium truncate max-w-[180px]"></span>
+                  <button id="btnRemoveImage" type="button" class="text-red-600 font-semibold hover:underline">Hapus</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label for="imageContextNote" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Catatan Tambahan (Opsional)
+              </label>
+              <input
+                id="imageContextNote"
+                type="text"
+                placeholder="Misal: terlihat di beranda pagi ini, asal URL jika ada..."
+                class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f294a]/20 focus:border-[#0f294a] transition"
+              />
+            </div>
+          </div>
+
+          <!-- Primary CTA -->
+          <button
+            id="btnSubmit"
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-[#0f294a] hover:bg-[#163a69] text-white font-semibold text-sm shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span id="btnSubmitLabel">Lacak Sumber Sekarang</span>
+          </button>
+        </form>
+
+        <!-- Quick Test Presets -->
+        <div class="mt-6 pt-5 border-t border-slate-100">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+            Uji Cepat Contoh Kasus
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-preset="ig" class="preset-btn text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+              Contoh Link IG
+            </button>
+            <button type="button" data-preset="claim" class="preset-btn text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+              Klaim Kebijakan Publik
+            </button>
+            <button type="button" data-preset="outdated" class="preset-btn text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+              Foto Lama Beredar Lagi
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Investigation Result & History (7 cols) -->
+      <section class="lg:col-span-7 space-y-6">
+        <!-- Empty / Initial State -->
+        <div id="emptyState" class="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-2xs">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-[#0f294a] flex items-center justify-center mx-auto mb-3 font-editorial font-bold text-2xl">
+            ?
+          </div>
+          <h2 class="font-editorial text-xl font-semibold text-slate-900 mb-1">Belum ada pelacakan aktif</h2>
+          <p class="text-sm text-slate-500 max-w-md mx-auto">
+            Masukkan tautan, kutipan teks, atau unggah tangkapan layar di panel sebelah kiri lalu klik <strong>Lacak Sumber Sekarang</strong>.
+          </p>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingState" class="hidden bg-white rounded-2xl border border-slate-200 p-8 shadow-2xs space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-5 h-5 border-2 border-[#0f294a] border-t-transparent rounded-full animate-spin"></div>
+            <p id="loadingStepText" class="text-sm font-semibold text-[#0f294a]">Menyiapkan pelacakan sumber...</p>
+          </div>
+          <div class="space-y-2.5 animate-pulse">
+            <div class="h-4 bg-slate-100 rounded w-3/4"></div>
+            <div class="h-4 bg-slate-100 rounded w-full"></div>
+            <div class="h-4 bg-slate-100 rounded w-5/6"></div>
+          </div>
+        </div>
+
+        <!-- Result Card -->
+        <article id="resultCard" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <!-- Status Banner -->
+          <div id="statusBanner" class="px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3 bg-amber-50 border-amber-200">
+            <div class="flex items-center gap-2.5">
+              <span id="statusBadge" class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-amber-200/80 text-amber-950">
+                PERLU KONTEKS
+              </span>
+              <h2 id="statusTitle" class="font-semibold text-sm sm:text-base text-slate-900">
+                Memerlukan pengecekan konteks lanjutan
+              </h2>
+            </div>
+            <span id="resultModeTag" class="text-xs font-medium text-slate-600 bg-white/80 px-2.5 py-1 rounded-md border border-slate-200/80">
+              Mode Analisis
+            </span>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <!-- Claim Summary -->
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Ringkasan Klaim / Informasi</h3>
+              <p id="resClaimSummary" class="text-sm sm:text-base text-slate-800 font-medium leading-relaxed"></p>
+            </div>
+
+            <!-- Context Analysis -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-4">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#0f294a] mb-1.5">Analisis Konteks &amp; Temuan</h3>
+              <p id="resContextAnalysis" class="text-sm text-slate-700 leading-relaxed whitespace-pre-line"></p>
+            </div>
+
+            <!-- Extracted Metadata (if available from backend) -->
+            <div id="extractedMetaBox" class="hidden rounded-xl border border-slate-200 p-4 bg-white">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Metadata Tautan Terekstrak</h3>
+              <dl id="extractedMetaList" class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs"></dl>
+            </div>
+
+            <!-- Verified Links from Grounding -->
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Tautan Rujukan &amp; Sumber Terindeks</h3>
+              <div id="verifiedSourcesList" class="space-y-2"></div>
+            </div>
+
+            <!-- Search Keywords -->
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Kata Kunci Verifikasi</h3>
+              <div id="keywordsList" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Credible Media Search Shortcuts -->
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Telusuri Langsung di Portal &amp; Pencarian</h3>
+              <div id="credibleSearchList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Session History -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Riwayat Pelacakan Sesi Ini</h3>
+            <button id="btnClearHistory" type="button" class="text-xs text-slate-400 hover:text-red-600 transition">Bersihkan</button>
+          </div>
+          <div id="historyList" class="space-y-2 text-xs text-slate-600">
+            <p class="text-slate-400 italic">Riwayat pelacakan akan muncul di sini.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white py-5 mt-10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span><strong>Sumberin</strong> — Bantu telusuri asal informasi sebelum membagikan ulang.</span>
+      <span>Selalu periksa tanggal terbit &amp; pernyataan resmi media kredibel.</span>
+    </div>
+  </footer>
+
+  <!-- API / Runtime Config Modal -->
+  <div id="apiModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-editorial text-xl font-bold text-[#0f294a]">Pengaturan Mode &amp; API</h3>
+        <button id="btnCloseApiModal" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Saat di-deploy ke server dengan endpoint <code class="bg-slate-100 px-1 py-0.5 rounded">/api/verify</code>, Sumberin otomatis memakai backend. Jika dibuka langsung sebagai file statis atau pratinjau lokal, kamu bisa memasukkan <strong>Gemini API Key</strong> opsional untuk analisis AI langsung di browser, atau membiarkannya kosong untuk memakai <strong>Mode Simulasi Cerdas</strong>.
+      </p>
+      <div>
+        <label for="clientGeminiKey" class="block text-xs font-semibold text-slate-700 mb-1">Gemini API Key (Opsional, disimpan di browser)</label>
+        <input
+          id="clientGeminiKey"
+          type="password"
+          placeholder="AIza..."
+          class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f294a]/20"
+        />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnClearApiKey" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50">
+          Pakai Mode Simulasi
+        </button>
+        <button id="btnSaveApiKey" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0f294a] text-white hover:bg-[#163a69]">
+          Simpan Pengaturan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: "url", // "url" | "image"
+      imageBase64: null,
+      mimeType: null,
+      imageName: "",
+      history: []
+    };
+
+    const els = {
+      tabUrl: document.getElementById("tabUrl"),
+      tabImage: document.getElementById("tabImage"),
+      panelUrl: document.getElementById("panelUrl"),
+      panelImage: document.getElementById("panelImage"),
+      sourceUrl: document.getElementById("sourceUrl"),
+      claimText: document.getElementById("claimText"),
+      smartLinkBanner: document.getElementById("smartLinkBanner"),
+      smartLinkTitle: document.getElementById("smartLinkTitle"),
+      smartLinkDesc: document.getElementById("smartLinkDesc"),
+      btnSwitchToScreenshot: document.getElementById("btnSwitchToScreenshot"),
+      dropzone: document.getElementById("dropzone"),
+      imageInput: document.getElementById("imageInput"),
+      dropzonePlaceholder: document.getElementById("dropzonePlaceholder"),
+      imagePreviewBox: document.getElementById("imagePreviewBox"),
+      imagePreview: document.getElementById("imagePreview"),
+      imageFileName: document.getElementById("imageFileName"),
+      btnRemoveImage: document.getElementById("btnRemoveImage"),
+      imageContextNote: document.getElementById("imageContextNote"),
+      verifyForm: document.getElementById("verifyForm"),
+      btnSubmit: document.getElementById("btnSubmit"),
+      btnSubmitLabel: document.getElementById("btnSubmitLabel"),
+      emptyState: document.getElementById("emptyState"),
+      loadingState: document.getElementById("loadingState"),
+      loadingStepText: document.getElementById("loadingStepText"),
+      resultCard: document.getElementById("resultCard"),
+      statusBanner: document.getElementById("statusBanner"),
+      statusBadge: document.getElementById("statusBadge"),
+      statusTitle: document.getElementById("statusTitle"),
+      resultModeTag: document.getElementById("resultModeTag"),
+      resClaimSummary: document.getElementById("resClaimSummary"),
+      resContextAnalysis: document.getElementById("resContextAnalysis"),
+      extractedMetaBox: document.getElementById("extractedMetaBox"),
+      extractedMetaList: document.getElementById("extractedMetaList"),
+      verifiedSourcesList: document.getElementById("verifiedSourcesList"),
+      keywordsList: document.getElementById("keywordsList"),
+      credibleSearchList: document.getElementById("credibleSearchList"),
+      historyList: document.getElementById("historyList"),
+      btnClearHistory: document.getElementById("btnClearHistory"),
+      apiModal: document.getElementById("apiModal"),
+      btnOpenApiModal: document.getElementById("btnOpenApiModal"),
+      btnCloseApiModal: document.getElementById("btnCloseApiModal"),
+      clientGeminiKey: document.getElementById("clientGeminiKey"),
+      btnSaveApiKey: document.getElementById("btnSaveApiKey"),
+      btnClearApiKey: document.getElementById("btnClearApiKey"),
+      apiStatusDot: document.getElementById("apiStatusDot"),
+      apiStatusText: document.getElementById("apiStatusText")
+    };
+
+    const SOCIAL_PLATFORMS = [
+      { match: /instagram\.com/i, name: "Instagram" },
+      { match: /(tiktok\.com|vm\.tiktok\.com)/i, name: "TikTok" },
+      { match: /(facebook\.com|fb\.watch)/i, name: "Facebook" },
+      { match: /(x\.com|twitter\.com)/i, name: "X (Twitter)" },
+      { match: /threads\.net/i, name: "Threads" }
+    ];
+
+    function detectPlatform(urlStr) {
+      if (!urlStr) return null;
+      for (const p of SOCIAL_PLATFORMS) {
+        if (p.match.test(urlStr)) return p.name;
+      }
+      return null;
+    }
+
+    function updateApiStatusBadge() {
+      const savedKey = localStorage.getItem("sumberin_gemini_key") || "";
+      if (savedKey.trim().length > 10) {
+        els.apiStatusDot.className = "w-2 h-2 rounded-full bg-emerald-500";
+        els.apiStatusText.textContent = "Gemini API Aktif (Browser)";
+      } else {
+        els.apiStatusDot.className = "w-2 h-2 rounded-full bg-amber-500";
+        els.apiStatusText.textContent = "Backend / Mode Simulasi";
+      }
+    }
+
+    function setMode(newMode) {
+      state.mode = newMode;
+      if (newMode === "url") {
+        els.tabUrl.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#0f294a] shadow-2xs transition";
+        els.tabImage.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition";
+        els.panelUrl.classList.remove("hidden");
+        els.panelImage.classList.add("hidden");
+      } else {
+        els.tabImage.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#0f294a] shadow-2xs transition";
+        els.tabUrl.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition";
+        els.panelImage.classList.remove("hidden");
+        els.panelUrl.classList.add("hidden");
+      }
+    }
+
+    els.tabUrl.addEventListener("click", () => setMode("url"));
+    els.tabImage.addEventListener("click", () => setMode("image"));
+
+    els.sourceUrl.addEventListener("input", () => {
+      const platform = detectPlatform(els.sourceUrl.value.trim());
+      if (platform) {
+        els.smartLinkTitle.textContent = `Tautan ${platform} terdeteksi`;
+        els.smartLinkDesc.textContent = `Sumberin akan mencoba menelusuri tautan ini secara otomatis. Jika konten ${platform} terkunci atau minim teks, kamu tetap bisa klik Lacak sekarang atau menambahkan catatan/screenshot secara opsional.`;
+        els.smartLinkBanner.classList.remove("hidden");
+      } else {
+        els.smartLinkBanner.classList.add("hidden");
+      }
+    });
+
+    els.btnSwitchToScreenshot.addEventListener("click", () => {
+      const currentUrl = els.sourceUrl.value.trim();
+      if (currentUrl && !els.imageContextNote.value.trim()) {
+        els.imageContextNote.value = `Asal tautan: ${currentUrl}`;
+      }
+      setMode("image");
+    });
+
+    // Image Upload & Drag-and-Drop
+    function handleFile(file) {
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        alert("Silakan pilih file gambar (PNG, JPG, WEBP).");
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        alert("Ukuran gambar maksimal 5 MB.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const base64 = dataUrl.split(",")[1];
+        state.imageBase64 = base64;
+        state.mimeType = file.type;
+        state.imageName = file.name;
+        els.imagePreview.src = dataUrl;
+        els.imageFileName.textContent = file.name;
+        els.dropzonePlaceholder.classList.add("hidden");
+        els.imagePreviewBox.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    els.dropzone.addEventListener("click", (e) => {
+      if (e.target === els.btnRemoveImage) return;
+      els.imageInput.click();
+    });
+    els.imageInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+    els.dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      els.dropzone.classList.add("dropzone-active");
+    });
+    els.dropzone.addEventListener("dragleave", () => els.dropzone.classList.remove("dropzone-active"));
+    els.dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      els.dropzone.classList.remove("dropzone-active");
+      handleFile(e.dataTransfer.files[0]);
+    });
+    els.btnRemoveImage.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.imageBase64 = null;
+      state.mimeType = null;
+      state.imageName = "";
+      els.imageInput.value = "";
+      els.imagePreview.src = "";
+      els.imagePreviewBox.classList.add("hidden");
+      els.dropzonePlaceholder.classList.remove("hidden");
+    });
+
+    // Presets
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const type = btn.dataset.preset;
+        setMode("url");
+        if (type === "ig") {
+          els.sourceUrl.value = "https://www.instagram.com/p/DgeFIbXhUop/?dmpr=eWZ5eTU4ZXM1a3N0";
+          els.claimText.value = "";
+          els.sourceUrl.dispatchEvent(new Event("input"));
+        } else if (type === "claim") {
+          els.sourceUrl.value = "";
+          els.smartLinkBanner.classList.add("hidden");
+          els.claimText.value = "Beredar narasi bahwa mulai bulan depan seluruh tarif layanan publik tertentu naik 100% tanpa masa transisi.";
+        } else if (type === "outdated") {
+          els.sourceUrl.value = "";
+          els.smartLinkBanner.classList.add("hidden");
+          els.claimText.value = "Unggahan menampilkan foto banjir bandang besar dengan keterangan kejadian baru terjadi hari ini di wilayah tertentu.";
+        }
+      });
+    });
+
+    // Modal API
+    els.btnOpenApiModal.addEventListener("click", () => {
+      els.clientGeminiKey.value = localStorage.getItem("sumberin_gemini_key") || "";
+      els.apiModal.classList.remove("hidden");
+    });
+    els.btnCloseApiModal.addEventListener("click", () => els.apiModal.classList.add("hidden"));
+    els.btnSaveApiKey.addEventListener("click", () => {
+      localStorage.setItem("sumberin_gemini_key", els.clientGeminiKey.value.trim());
+      updateApiStatusBadge();
+      els.apiModal.classList.add("hidden");
+    });
+    els.btnClearApiKey.addEventListener("click", () => {
+      localStorage.removeItem("sumberin_gemini_key");
+      els.clientGeminiKey.value = "";
+      updateApiStatusBadge();
+      els.apiModal.classList.add("hidden");
+    });
+
+    function buildCredibleQueries(keywords, fallbackText) {
+      const baseQuery = (keywords && keywords.length ? keywords.slice(0, 3).join(" ") : fallbackText || "cek fakta berita")
+        .replace(/[^\w\sÀ-ÿ-]/g, " ")
+        .trim()
+        .slice(0, 90);
+
+      const portals = [
+        { media: "Google News / Web", site: "" },
+        { media: "Kompas.com", site: "site:kompas.com" },
+        { media: "Tempo / Cek Fakta", site: "site:tempo.co" },
+        { media: "Antara News", site: "site:antaranews.com" }
+      ];
+
+      return portals.map((p) => {
+        const q = `${p.site} ${baseQuery}`.trim();
+        return {
+          media: p.media,
+          topik_terkait: baseQuery || "Penelusuran topik utama",
+          url_pencarian: `https://www.google.com/search?q=${encodeURIComponent(q)}`
+        };
+      });
+    }
+
+    function simulateAnalysis(payload) {
+      const platform = detectPlatform(payload.url);
+      const subject = payload.userText
+        ? payload.userText.trim()
+        : payload.url
+          ? `Tautan dari ${platform || "web"} (${payload.url})`
+          : state.imageName
+            ? `Tangkapan layar "${state.imageName}"`
+            : "Informasi media sosial";
+
+      const isIgRestricted = Boolean(platform && !payload.userText && !payload.imageBase64);
+      const keywords = isIgRestricted
+        ? [platform, "identifikasi unggahan", "klarifikasi berita"]
+        : subject
+            .split(/\s+/)
+            .filter((w) => w.length > 3)
+            .slice(0, 4);
+
+      return {
+        status: isIgRestricted ? "PERLU_KONTEKS" : "PERLU_KONTEKS",
+        status_label: isIgRestricted
+          ? `Akses ${platform} Terbatas — Perlu Konteks Tambahan`
+          : "Perlu Pencocokan Sumber Primer",
+        ringkasan_klaim: subject,
+        analisis_konteks: isIgRestricted
+          ? `Tautan ${platform} (${payload.url}) mengarah ke halaman platform sosial yang membatasi pembacaan isi postingan secara langsung tanpa sesi login atau data metadata terbuka. Di server produksi (/api/verify), sistem akan mencoba menarik metadata publik terlebih dahulu, namun jika tetap dibatasi oleh platform, menambahkan kutipan teks atau tangkapan layar akan membantu mencocokkan klaim dengan sumber berita kredibel.`
+          : `Informasi yang dilacak belum dapat dipastikan kebenarannya hanya dari potongan input awal. Bandingkan klaim utama dengan rilis resmi lembaga terkait, pemberitaan media arus utama yang terverifikasi, serta periksa waktu kejadian aslinya agar tidak terjebak konteks lama atau potongan informasi.`,
+        kata_kunci_pencarian: keywords.length ? keywords : ["verifikasi berita", "sumber resmi"],
+        rekomendasi_pencarian_kredibel: buildCredibleQueries(keywords, subject),
+        verifiedSources: [],
+        extractedMeta: null,
+        modeLabel: "Mode Simulasi Cerdas (Tanpa API Key)"
+      };
+    }
+
+    async function callBackendApi(payload) {
+      const res = await fetch("/api/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      return {
+        ...data,
+        rekomendasi_pencarian_kredibel:
+          Array.isArray(data.rekomendasi_pencarian_kredibel) && data.rekomendasi_pencarian_kredibel.length
+            ? data.rekomendasi_pencarian_kredibel
+            : buildCredibleQueries(data.kata_kunci_pencarian, data.ringkasan_klaim || payload.userText || payload.url),
+        modeLabel: "Backend Server (/api/verify)"
+      };
+    }
+
+    async function callDirectGemini(apiKey, payload) {
+      const parts = [];
+      if (payload.imageBase64 && payload.mimeType) {
+        parts.push({
+          inlineData: { data: payload.imageBase64, mimeType: payload.mimeType }
+        });
+      }
+      const prompt = `Kamu adalah asisten verifikasi berita "Sumberin".
+Analisis input berikut dan cari rujukan berita kredibel menggunakan Google Search:
+URL: ${payload.url || "-"}
+Teks/Catatan: ${payload.userText || "-"}
+
+Kembalikan HANYA JSON valid dengan struktur:
+{
+  "status": "TERVERIFIKASI | PERLU_KONTEKS | INDIKASI_MISINFORMASI",
+  "status_label": "label singkat bahasa Indonesia",
+  "ringkasan_klaim": "ringkasan klaim utama",
+  "analisis_konteks": "penjelasan fakta dan konteks secara objektif",
+  "kata_kunci_pencarian": ["kata1", "kata2", "kata3"]
+}`;
+      parts.push({ text: prompt });
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0.2 }
+        })
+      });
+      if (!res.ok) {
+        throw new Error(`Gemini API ${res.status}`);
+      }
+      const json = await res.json();
+      const candidate = json.candidates?.[0];
+      const textPart = candidate?.content?.parts?.find((p) => p.text)?.text || "{}";
+      const cleaned = textPart.replace(/```json/gi, "").replace(/```/g, "").trim();
+      const parsed = JSON.parse(cleaned);
+      const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+      const verifiedSources = chunks
+        .filter((c) => c.web?.uri)
+        .map((c) => ({ title: c.web.title || c.web.uri, uri: c.web.uri }));
+
+      return {
+        ...parsed,
+        verifiedSources,
+        rekomendasi_pencarian_kredibel: buildCredibleQueries(
+          parsed.kata_kunci_pencarian,
+          parsed.ringkasan_klaim || payload.userText || payload.url
+        ),
+        modeLabel: "Gemini API (Browser)"
+      };
+    }
+
+    function renderResult(data) {
+      els.emptyState.classList.add("hidden");
+      els.loadingState.classList.add("hidden");
+      els.resultCard.classList.remove("hidden");
+
+      const status = (data.status || "PERLU_KONTEKS").toUpperCase();
+      if (status.includes("VERIF")) {
+        els.statusBanner.className = "px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3 bg-emerald-50 border-emerald-200";
+        els.statusBadge.className = "px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-200 text-emerald-950";
+      } else if (status.includes("MISINFORM")) {
+        els.statusBanner.className = "px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3 bg-red-50 border-red-200";
+        els.statusBadge.className = "px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-red-200 text-red-950";
+      } else {
+        els.statusBanner.className = "px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3 bg-amber-50 border-amber-200";
+        els.statusBadge.className = "px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-amber-200 text-amber-950";
+      }
+
+      els.statusBadge.textContent = status.replace(/_/g, " ");
+      els.statusTitle.textContent = data.status_label || "Hasil Pelacakan Sumber";
+      els.resultModeTag.textContent = data.modeLabel || "Analisis";
+      els.resClaimSummary.textContent = data.ringkasan_klaim || "-";
+      els.resContextAnalysis.textContent = data.analisis_konteks || "-";
+
+      // Extracted Meta
+      if (data.extractedMeta && typeof data.extractedMeta === "object") {
+        const entries = Object.entries(data.extractedMeta).filter(([, v]) => v);
+        if (entries.length) {
+          els.extractedMetaBox.classList.remove("hidden");
+          els.extractedMetaList.innerHTML = entries
+            .map(
+              ([k, v]) =>
+                `<div><dt class="font-semibold text-slate-500 capitalize">${k}</dt><dd class="text-slate-800 break-all">${String(v)}</dd></div>`
+            )
+            .join("");
+        } else {
+          els.extractedMetaBox.classList.add("hidden");
+        }
+      } else {
+        els.extractedMetaBox.classList.add("hidden");
+      }
+
+      // Grounding Sources
+      if (Array.isArray(data.verifiedSources) && data.verifiedSources.length) {
+        els.verifiedSourcesList.innerHTML = data.verifiedSources
+          .slice(0, 6)
+          .map(
+            (src) => `
+              <a href="${src.uri}" target="_blank" rel="noopener noreferrer" class="block p-3 rounded-xl border border-slate-200 hover:border-[#0f294a] hover:bg-slate-50 transition">
+                <div class="text-xs sm:text-sm font-semibold text-[#0f294a] truncate">${src.title}</div>
+                <div class="text-[11px] text-slate-500 truncate mt-0.5">${src.uri}</div>
+              </a>
+            `
+          )
+          .join("");
+      } else {
+        els.verifiedSourcesList.innerHTML = `
+          <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200/70 rounded-xl p-3">
+            Belum ada tautan rujukan langsung dari indeks pencarian pada mode ini. Gunakan tombol penelusuran di bawah untuk membuka hasil pencarian kredibel.
+          </p>
+        `;
+      }
+
+      // Keywords
+      const kws = Array.isArray(data.kata_kunci_pencarian) ? data.kata_kunci_pencarian : [];
+      els.keywordsList.innerHTML = kws.length
+        ? kws
+            .map(
+              (kw) =>
+                `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">${kw}</span>`
+            )
+            .join("")
+        : `<span class="text-xs text-slate-400">-</span>`;
+
+      // Credible Search Links
+      const shortcuts = Array.isArray(data.rekomendasi_pencarian_kredibel) ? data.rekomendasi_pencarian_kredibel : [];
+      els.credibleSearchList.innerHTML = shortcuts
+        .map(
+          (item) => `
+            <a href="${item.url_pencarian}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 hover:border-[#0f294a] hover:bg-blue-50/30 transition">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-[#0f294a]">${item.media}</div>
+                <div class="text-[11px] text-slate-500 truncate">${item.topik_terkait}</div>
+              </div>
+              <span class="text-xs font-semibold text-slate-600 shrink-0">&rarr;</span>
+            </a>
+          `
+        )
+        .join("");
+    }
+
+    function addHistory(summary, statusLabel) {
+      state.history.unshift({
+        summary: summary.slice(0, 75),
+        statusLabel: statusLabel || "Selesai",
+        time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+      });
+      state.history = state.history.slice(0, 6);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      if (!state.history.length) {
+        els.historyList.innerHTML = `<p class="text-slate-400 italic">Riwayat pelacakan akan muncul di sini.</p>`;
+        return;
+      }
+      els.historyList.innerHTML = state.history
+        .map(
+          (h) => `
+            <div class="flex items-center justify-between gap-2 py-2 px-3 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="truncate font-medium text-slate-700">${h.summary}</span>
+              <span class="text-[11px] text-slate-400 shrink-0">${h.time}</span>
+            </div>
+          `
+        )
+        .join("");
+    }
+
+    els.btnClearHistory.addEventListener("click", () => {
+      state.history = [];
+      renderHistory();
+    });
+
+    els.verifyForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const urlVal = els.sourceUrl.value.trim();
+      const textVal = state.mode === "url" ? els.claimText.value.trim() : els.imageContextNote.value.trim();
+      const hasImage = state.mode === "image" && Boolean(state.imageBase64);
+
+      if (!urlVal && !textVal && !hasImage) {
+        alert("Masukkan tautan, kutipan teks, atau unggah tangkapan layar terlebih dahulu.");
+        return;
+      }
+
+      els.emptyState.classList.add("hidden");
+      els.resultCard.classList.add("hidden");
+      els.loadingState.classList.remove("hidden");
+      els.loadingStepText.textContent = urlVal
+        ? "Menelusuri tautan dan menyiapkan verifikasi..."
+        : hasImage
+          ? "Membaca konteks tangkapan layar..."
+          : "Menganalisis klaim dan menyusun kata kunci...";
+
+      const payload = {
+        url: urlVal || "",
+        userText: textVal || "",
+        imageBase64: hasImage ? state.imageBase64 : null,
+        mimeType: hasImage ? state.mimeType : null
+      };
+
+      const savedKey = (localStorage.getItem("sumberin_gemini_key") || "").trim();
+      let resultData = null;
+
+      try {
+        if (savedKey.length > 10) {
+          resultData = await callDirectGemini(savedKey, payload);
+        } else {
+          try {
+            resultData = await callBackendApi(payload);
+          } catch (_) {
+            resultData = simulateAnalysis(payload);
+          }
+        }
+      } catch (err) {
+        resultData = simulateAnalysis(payload);
+      }
+
+      renderResult(resultData);
+      addHistory(textVal || urlVal || state.imageName, resultData.status_label);
+    });
+
+    updateApiStatusBadge();
+  </script>
+</body>
+</html>
